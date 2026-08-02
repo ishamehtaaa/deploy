@@ -1,0 +1,7 @@
+ishamehta.ca {
+	reverse_proxy website:3000
+}
+
+wiki.ishamehta.ca {
+	reverse_proxy wiki:2000
+}

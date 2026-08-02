@@ -1,0 +1,71 @@
+# Unified production stack for ishamehta.ca — one project, one network, one command.
+#
+#   ishamehta.ca       -> website service (listens :3000)
+#   wiki.ishamehta.ca  -> wiki service    (listens :2000)
+#
+# Caddy terminates TLS (public certs via ACME) and reverse-proxies by service name
+# on the shared `web` network. Only Caddy publishes ports; the apps stay internal.
+#
+# Bring the whole site up:   docker compose up -d --build
+# Tear it down (keep data):  docker compose down
+#
+# Secrets are NOT stored here. Each app reads its own git-ignored .env (env_file
+# below), so there's a single source of truth per app and nothing secret lands in
+# this directory. Named volumes are declared `external` so they survive recreation
+# and are reused as-is from the previous split setup (no data / cert loss).
+name: ishamehta
+
+services:
+  website:
+    build: ../website
+    container_name: website
+    restart: unless-stopped
+    environment:
+      - DB_PATH=/data/site.db
+    env_file:
+      - ../website/.env          # provides SITE_PASSWORD
+    volumes:
+      - site_data:/data
+    networks: [web]
+
+  wiki:
+    build: ../wiki-rewrite
+    container_name: wiki
+    restart: unless-stopped
+    environment:
+      - PORT=2000
+      - WIKIDETECT_URL=http://detector:8756
+    env_file:
+      - ../wiki-rewrite/.env      # provides ANTHROPIC_API_KEY
+    networks: [web]
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [website, wiki]
+    networks: [web]
+
+networks:
+  web:
+    driver: bridge
+
+# Reuse the existing volumes created by the previous per-project compose files so
+# the SQLite DB and Caddy's issued certificates carry over untouched.
+volumes:
+  site_data:
+    name: data
+    external: true
+  caddy_data:
+    name: caddy_data
+    external: true
+  caddy_config:
+    name: caddy_config
+    external: true
