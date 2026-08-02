@@ -67,7 +67,7 @@ services:
       - ../airplane/.env           # provides TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
     volumes:
       - deals_data:/app/var        # price history db survives rebuilds
-    # no networks/ports: outbound-only (Google Flights + Telegram), nothing proxied
+    networks: [web]                # Caddy proxies deals.ishamehta.ca -> :8080 (dashboard)
 
   caddy:
     image: caddy:2-alpine

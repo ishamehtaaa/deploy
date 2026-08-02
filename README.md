@@ -8,7 +8,7 @@ proxy) in front of the `website` and `wiki` apps, all on one `web` network.
 | `ishamehta.ca`       | `website`      | 3000          |
 | `wiki.ishamehta.ca`  | `wiki`         | 2000          |
 | — (wiki-internal)    | `detector`     | 8756          |
-| — (outbound only)    | `flight-deals` | —             |
+| `deals.ishamehta.ca` | `flight-deals` | 8080          |
 
 The `detector` service is the wikidetect ML scoring server the wiki app's
 `/api/detect` bridge talks to (`WIKIDETECT_URL=http://detector:8756`). Its

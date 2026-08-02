@@ -5,3 +5,7 @@ ishamehta.ca {
 wiki.ishamehta.ca {
 	reverse_proxy wiki:2000
 }
+
+deals.ishamehta.ca {
+	reverse_proxy flight-deals:8080
+}
