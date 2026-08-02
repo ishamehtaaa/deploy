@@ -37,7 +37,37 @@ services:
       - WIKIDETECT_URL=http://detector:8756
     env_file:
       - ../wiki-rewrite/.env      # provides ANTHROPIC_API_KEY
+    depends_on: [detector]
     networks: [web]
+
+  detector:
+    # wikidetect scoring server. The image bakes in the desklib DeBERTa-large
+    # weights (~1.7 GB download on first build only); at runtime the model
+    # takes ~30s to load before /health responds, and wants ~4 GB RAM — the
+    # wiki app shows "Detector offline" until it's up. Never proxied by Caddy:
+    # only wiki reaches it, by service name.
+    build:
+      context: ../wiki-rewrite
+      dockerfile: Dockerfile.ml
+    container_name: detector
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8756/health')"]
+      interval: 30s
+      start_period: 120s
+    networks: [web]
+
+  flight-deals:
+    build: ../airplane
+    container_name: flight-deals
+    restart: unless-stopped
+    environment:
+      - TZ=America/Vancouver
+    env_file:
+      - ../airplane/.env           # provides TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
+    volumes:
+      - deals_data:/app/var        # price history db survives rebuilds
+    # no networks/ports: outbound-only (Google Flights + Telegram), nothing proxied
 
   caddy:
     image: caddy:2-alpine
@@ -60,6 +90,7 @@ networks:
 # Reuse the existing volumes created by the previous per-project compose files so
 # the SQLite DB and Caddy's issued certificates carry over untouched.
 volumes:
+  deals_data:
   site_data:
     name: data
     external: true
