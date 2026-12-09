@@ -63,11 +63,48 @@ services:
     restart: unless-stopped
     environment:
       - TZ=America/Vancouver
+      # Google throttles this VM's IP, so Google Flights requests go out via
+      # Cloudflare WARP, through the warp service below.
+      - FLIGHTS_PROXY=socks5h://warp:1080
     env_file:
       - ../airplane/.env           # provides TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
     volumes:
       - deals_data:/app/var        # price history db survives rebuilds
-    networks: [web]                # Caddy proxies deals.ishamehta.ca -> :8080 (dashboard)
+    depends_on: [warp]
+    networks: [web]              # Caddy proxies deals.ishamehta.ca -> :8080 (dashboard)
+
+  warp:
+    # Cloudflare WARP as a SOCKS5 proxy on the internal network (warp:1080),
+    # used by flight-deals for Google Flights. wgcf registers a free WARP
+    # device once (kept in the warp_data volume); wireproxy runs WireGuard in
+    # userspace, so no TUN device or extra privileges (fine with rootless
+    # Docker). No published ports: only containers on `web` can reach it.
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM alpine:3.20
+        ARG TARGETARCH
+        RUN apk add --no-cache ca-certificates curl \
+         && curl -fsSL -o /usr/local/bin/wgcf \
+            https://github.com/ViRb3/wgcf/releases/download/v2.3.1/wgcf_2.3.1_linux_$${TARGETARCH} \
+         && chmod +x /usr/local/bin/wgcf \
+         && curl -fsSL \
+            https://github.com/windtf/wireproxy/releases/download/v1.1.3/wireproxy_linux_$${TARGETARCH}.tar.gz \
+            | tar -xz -C /usr/local/bin wireproxy
+    container_name: warp
+    restart: unless-stopped
+    working_dir: /data
+    command:
+      - sh
+      - -ec
+      - |
+        [ -f wgcf-account.toml ] || wgcf register --accept-tos
+        [ -f wgcf-profile.conf ] || wgcf generate
+        printf 'WGConfig = /data/wgcf-profile.conf\n\n[Socks5]\nBindAddress = 0.0.0.0:1080\n' > wireproxy.conf
+        exec wireproxy -c wireproxy.conf
+    volumes:
+      - warp_data:/data
+    networks: [web]
 
   caddy:
     image: caddy:2-alpine
@@ -91,6 +128,7 @@ networks:
 # the SQLite DB and Caddy's issued certificates carry over untouched.
 volumes:
   deals_data:
+  warp_data:
   site_data:
     name: data
     external: true
