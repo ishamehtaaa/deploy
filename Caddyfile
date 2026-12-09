@@ -6,6 +6,8 @@ wiki.ishamehta.ca {
 	reverse_proxy wiki:2000
 }
 
+# The website serves the flights page here (owner login required); it reads
+# the scanner's data from flight-deals:8080/data.json on the internal network.
 deals.ishamehta.ca {
-	reverse_proxy flight-deals:8080
+	reverse_proxy website:3000
 }

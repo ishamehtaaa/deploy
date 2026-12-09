@@ -22,6 +22,8 @@ services:
     restart: unless-stopped
     environment:
       - DB_PATH=/data/site.db
+      # the flights page (/flights, and deals.ishamehta.ca) reads the scanner's results
+      - FLIGHTS_DATA_URL=http://flight-deals:8080/data.json
     env_file:
       - ../website/.env          # provides SITE_PASSWORD
     volumes:
@@ -71,7 +73,7 @@ services:
     volumes:
       - deals_data:/app/var        # price history db survives rebuilds
     depends_on: [warp]
-    networks: [web]              # Caddy proxies deals.ishamehta.ca -> :8080 (dashboard)
+    networks: [web]              # serves /data.json to the website (not proxied publicly)
 
   warp:
     # Cloudflare WARP as a SOCKS5 proxy on the internal network (warp:1080),
